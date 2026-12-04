@@ -1,6 +1,9 @@
 extends RefCounted
 ## Invalid or unreadable existing data is never treated as a new shortlist.
 
+static func key(asset: Dictionary) -> String:
+	return str(asset.path).replace("\\", "/").simplify_path().to_lower()
+
 static func validate(data: Variant) -> String:
 	if not data is Dictionary or typeof(data.get("schema_version")) not in [TYPE_INT, TYPE_FLOAT] or data.get("schema_version") != 1 or not data.get("items") is Array:
 		return "Expected shortlist schema_version 1 and an items array."
@@ -12,8 +15,9 @@ static func validate(data: Variant) -> String:
 			if not item.asset.get(key) is String or item.asset[key].is_empty():
 				return "Asset field '%s' must be a nonempty string." % key
 		if item.has("note") and not item.note is String: return "Shortlist notes must be strings."
-		if ids.has(item.asset.id): return "Duplicate shortlist asset id."
-		ids.append(item.asset.id)
+		var identity = key(item.asset)
+		if ids.has(identity): return "Duplicate shortlist asset path."
+		ids.append(identity)
 	return ""
 
 static func read_from(path: String) -> Dictionary:

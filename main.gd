@@ -345,7 +345,7 @@ func finish_asset(asset: Dictionary, loaded: Dictionary) -> void:
 	apply_preview()
 	note.text = ""
 	for item in read_shortlist().items:
-		if item.asset.id == selected.id: note.text = item.get("note", "")
+		if Store.key(item.asset) == Store.key(selected): note.text = item.get("note", "")
 	set_loading(false)
 	show_info()
 
@@ -405,7 +405,7 @@ func write_shortlist(data: Dictionary) -> bool:
 func save_selected() -> void:
 	if selected.is_empty(): return
 	var data = read_shortlist()
-	data.items = data.items.filter(func(item): return item.asset.id != selected.id)
+	data.items = data.items.filter(func(item): return Store.key(item.asset) != Store.key(selected))
 	data.items.append({"asset": selected, "note": note.text})
 	data.items.sort_custom(func(a,b): return a.asset.id < b.asset.id)
 	if write_shortlist(data): status.text = "Saved to " + ProjectSettings.globalize_path(SHORTLIST)
@@ -413,7 +413,7 @@ func save_selected() -> void:
 func remove_selected() -> void:
 	if selected.is_empty(): return
 	var data = read_shortlist()
-	data.items = data.items.filter(func(item): return item.asset.id != selected.id)
+	data.items = data.items.filter(func(item): return Store.key(item.asset) != Store.key(selected))
 	if write_shortlist(data): status.text = "Removed from local shortlist."
 
 func update_shortlist_count() -> void:

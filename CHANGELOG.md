@@ -4,6 +4,7 @@
 
 - Wait briefly for a newly created GitHub draft to appear before requiring a publication-job retry. These retries only read remote state and never create duplicate drafts.
 - Refuse malformed shortlist data in both the UI and CLI, preserve the original file, and back up the previous valid bytes before each save.
+- Keep candidates from different library roots distinct even when their relative catalog IDs match.
 - Add an in-app library picker and refresh action. Fresh startup offers original fixtures without requiring a CLI setup step.
 - Show all matching catalog entries and fixtures when the search box is empty.
 - Import models and index catalogs in background workers. Rapid selection changes keep only the latest model request.

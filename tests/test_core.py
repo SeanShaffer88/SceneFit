@@ -55,5 +55,13 @@ class ShortlistTests(unittest.TestCase):
             self.assertTrue(sf.resolve_asset(str(ROOT/'fixtures/unit-cube.glb'))['path'].endswith('.glb'))
             self.assertEqual(sf.catalog()['assets'],[])
 
+    def test_same_catalog_id_from_two_libraries_is_not_a_duplicate(self):
+        import copy
+        other = copy.deepcopy(self.data['items'][0])
+        other['asset']['path'] = 'another-library/one.glb'
+        self.data['items'].append(other)
+        sf.save_shortlist(self.data)
+        self.assertEqual(len(sf.read_shortlist()['items']),2)
+
 
 if __name__ == '__main__': unittest.main()

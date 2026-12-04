@@ -18,6 +18,11 @@ func _initialize() -> void:
 	var original = FileAccess.get_file_as_bytes(path)
 	check(Store.save_to(path, second).ok, "replacement save")
 	check(FileAccess.get_file_as_bytes(path + ".bak") == original, "backup preserves previous bytes")
+	var two_libraries = first.duplicate(true)
+	var other = first.items[0].duplicate(true)
+	other.asset.path = "another-library/one.glb"
+	two_libraries.items.append(other)
+	check(Store.validate(two_libraries).is_empty(), "same catalog id in two libraries must remain distinct")
 	for malformed in ["{broken", "[]", '{"schema_version":true,"items":[]}', '{"schema_version":1,"items":[{}]}', '{"schema_version":1,"items":[{"asset":{"id":"x"}}]}']:
 		Store.write_text(path, malformed)
 		var before = FileAccess.get_file_as_bytes(path)

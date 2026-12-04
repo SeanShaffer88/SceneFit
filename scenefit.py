@@ -32,6 +32,10 @@ def read(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
 
 
+def shortlist_key(asset):
+    return str(Path(asset['path']).resolve()).replace('\\','/').casefold()
+
+
 def validate_shortlist(data):
     if not isinstance(data, dict) or type(data.get('schema_version')) not in (int, float) or data['schema_version'] != 1 or not isinstance(data.get('items'), list):
         raise ValueError('Expected shortlist schema_version 1 and an items array; original file preserved.')
@@ -41,9 +45,9 @@ def validate_shortlist(data):
             raise ValueError('Each shortlist item must contain an asset; original file preserved.')
         if any(not isinstance(item['asset'].get(k), str) or not item['asset'][k] for k in ('id','path','name','pack')):
             raise ValueError('Shortlist asset id/path/name/pack must be nonempty strings; original file preserved.')
-        if not isinstance(item.get('note', ''), str) or item['asset']['id'] in ids:
-            raise ValueError('Invalid note or duplicate shortlist id; original file preserved.')
-        ids.add(item['asset']['id'])
+        if not isinstance(item.get('note', ''), str) or shortlist_key(item['asset']) in ids:
+            raise ValueError('Invalid note or duplicate shortlist path; original file preserved.')
+        ids.add(shortlist_key(item['asset']))
     return data
 
 
@@ -231,7 +235,7 @@ def main():
             if not args.asset:
                 raise ValueError('shortlist add/remove requires an asset')
             asset = resolve_asset(args.asset)
-            result['items'] = [x for x in result['items'] if x['asset']['id'] != asset['id']]
+            result['items'] = [x for x in result['items'] if shortlist_key(x['asset']) != shortlist_key(asset)]
             if args.action == 'add':
                 result['items'].append({'asset': asset, 'note': args.note})
             result['items'].sort(key=lambda x: x['asset']['id'])
