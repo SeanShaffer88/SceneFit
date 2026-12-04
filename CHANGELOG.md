@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — Reliability and portable Windows package
 
 - Wait briefly for a newly created GitHub draft to appear before requiring a publication-job retry. These retries only read remote state and never create duplicate drafts.
+- Refuse malformed shortlist data in both the UI and CLI, preserve the original file, and back up the previous valid bytes before each save.
+- Add an in-app library picker and refresh action. Fresh startup offers original fixtures without requiring a CLI setup step.
+- Show all matching catalog entries and fixtures when the search box is empty.
+- Import models and index catalogs in background workers. Rapid selection changes keep only the latest model request.
+- Add routine checks for main-branch pushes and pull requests, including damaged shortlists and extracted package checks.
+- Add a Windows x64 portable ZIP with private, checksum-pinned Python and Godot runtimes and their notices.
+- Verify the rendered OpenGL UI, known catalog material, input event routing, resizing, and 150% application scaling. Add page scrolling for smaller logical windows.
 
 ## 0.1.1 — First published release
 

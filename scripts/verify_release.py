@@ -38,7 +38,11 @@ def verify(directory, report_path):
     metadata = json.loads((project/'RELEASE.json').read_text())
     if any(metadata[key] != manifest[key] for key in metadata):
         raise ValueError('Embedded release identity mismatch')
-    environment = {**os.environ, 'SCENEFIT_PYTHON': sys.executable}
+    portable_python = project/'runtime/python/python.exe'
+    portable_godot = project/'runtime/godot/Godot_v4.7.2-stable_win64.exe'
+    environment = {**os.environ, 'SCENEFIT_PYTHON': str(portable_python) if portable_python.exists() else sys.executable,
+                   'SCENEFIT_DATA_DIR': str(project/'data')}
+    if portable_godot.exists(): environment['SCENEFIT_GODOT'] = str(portable_godot)
 
     def cli(command, expected=0):
         run = subprocess.run(['powershell.exe', '-NoProfile', '-Command',
@@ -68,24 +72,31 @@ def verify(directory, report_path):
         raise ValueError('Shortlist removal failed')
     if cli('inspect fixtures/nonexistent.glb', expected=1).get('ok') is not False:
         raise ValueError('Missing asset should fail')
-    # Import only from the freshly extracted artifact to locate its configured Godot.
-    lookup = subprocess.run([sys.executable, '-c', 'import scenefit; print(scenefit.godot())'],
-                            cwd=project, env=environment, capture_output=True, text=True, check=True)
-    godot = lookup.stdout.strip()
+    doctor = cli('doctor')
+    godot = doctor['godot']
+    if manifest.get('distribution') == 'portable':
+        if Path(doctor['python']).resolve() != portable_python.resolve() or Path(godot).resolve() != portable_godot.resolve():
+            raise ValueError('Portable package used an external runtime')
     run = subprocess.run([godot, '--headless', '--path', str(project), '--', '--verify-fixtures'],
                          cwd=project, env=environment, capture_output=True, text=True,
                          encoding='utf-8', errors='replace', timeout=90)
     if run.returncode or run.stderr or 'SCENEFIT_UI_OK' not in run.stdout:
         raise ValueError('Packaged UI check failed: ' + run.stdout + run.stderr)
+    store = subprocess.run([godot, '--headless', '--path', str(project), '--script', 'tests/test_shortlist.gd'],
+                          cwd=project, env=environment, capture_output=True, text=True, timeout=90)
+    if store.returncode or store.stderr or 'SCENEFIT_STORE_OK' not in store.stdout:
+        raise ValueError('Packaged shortlist protection failed: ' + store.stdout + store.stderr)
     result = {'ok': True, 'version': manifest['version'], 'commit': manifest['commit'],
               'archive': manifest['archive'], 'sha256': digest,
               'checks': ['ZIP inventory and per-file hashes', 'embedded release metadata',
                          'empty catalog via Windows CLI wrapper', '1m and 100x bounds', 'repeatable JSON',
                          'scale and missing-texture warnings', 'CLI shortlist persistence',
-                         'missing asset error', 'packaged UI filter/swap/baseline/fit/shortlist callbacks'],
-              'ui_stdout': run.stdout.strip(), 'python': sys.version.split()[0],
-              'limits': ['Headless only; rendering and manual interaction unverified.',
-                         'External asset library and dependencies are not bundled.']}
+                         'missing asset error', 'packaged UI filter/swap/baseline/fit/shortlist callbacks',
+                         'malformed shortlist bytes and backup preserved'],
+              'ui_stdout': run.stdout.strip(), 'python': doctor['python_version'],
+              'distribution': manifest.get('distribution','source'),
+              'limits': ['Headless artifact checks; manual interaction requires separate visual verification.',
+                         'External asset library is not bundled.']}
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(result, sort_keys=True, indent=2)+'\n', encoding='utf-8')
     return result

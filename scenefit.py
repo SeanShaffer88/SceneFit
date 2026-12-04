@@ -12,7 +12,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_CATALOG = ROOT.parent / 'GodotAssets'
-DATA = ROOT / 'data'
+DATA = Path(os.environ.get('SCENEFIT_DATA_DIR', ROOT / 'data')).resolve()
 CATALOG = DATA / 'catalog.json'
 SHORTLIST = DATA / 'shortlist.json'
 
@@ -30,6 +30,36 @@ def save(path, value):
 
 def read(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
+
+
+def validate_shortlist(data):
+    if not isinstance(data, dict) or type(data.get('schema_version')) not in (int, float) or data['schema_version'] != 1 or not isinstance(data.get('items'), list):
+        raise ValueError('Expected shortlist schema_version 1 and an items array; original file preserved.')
+    ids = set()
+    for item in data['items']:
+        if not isinstance(item, dict) or not isinstance(item.get('asset'), dict):
+            raise ValueError('Each shortlist item must contain an asset; original file preserved.')
+        if any(not isinstance(item['asset'].get(k), str) or not item['asset'][k] for k in ('id','path','name','pack')):
+            raise ValueError('Shortlist asset id/path/name/pack must be nonempty strings; original file preserved.')
+        if not isinstance(item.get('note', ''), str) or item['asset']['id'] in ids:
+            raise ValueError('Invalid note or duplicate shortlist id; original file preserved.')
+        ids.add(item['asset']['id'])
+    return data
+
+
+def read_shortlist():
+    return validate_shortlist(read(SHORTLIST)) if SHORTLIST.exists() else {'schema_version': 1, 'items': []}
+
+
+def save_shortlist(data):
+    validate_shortlist(data)
+    read_shortlist()  # Refuse to replace an existing malformed or unreadable file.
+    if SHORTLIST.exists():
+        backup = SHORTLIST.with_suffix('.json.bak')
+        temp = backup.with_suffix('.bak.tmp')
+        temp.write_bytes(SHORTLIST.read_bytes())
+        temp.replace(backup)
+    save(SHORTLIST, data)
 
 
 def contained(root, relative):
@@ -66,14 +96,22 @@ def refresh(library):
 
 
 def catalog():
-    return read(CATALOG) if CATALOG.exists() else refresh(DEFAULT_CATALOG)
+    if CATALOG.exists():
+        return read(CATALOG)
+    if (DEFAULT_CATALOG / 'Catalog/packs.json').exists():
+        return refresh(DEFAULT_CATALOG)
+    result = {'schema_version': 1, 'library_root': '', 'notice': 'Choose a library in SceneFit or use the test fixtures.', 'assets': []}
+    save(CATALOG, result)
+    return result
 
 
 def resolve_asset(value):
-    matches = [e for e in catalog()['assets'] if value in (e['id'], e['path'])]
+    path = Path(value).resolve()
+    local_file = path.suffix.lower() == '.glb' and path.is_file()
+    index = read(CATALOG) if CATALOG.exists() else ({'assets': []} if local_file else catalog())
+    matches = [e for e in index['assets'] if value in (e['id'], e['path'])]
     if matches:
         return matches[0]
-    path = Path(value).resolve()
     if path.suffix.lower() != '.glb' or not path.is_file():
         raise ValueError('Use a catalog asset id or an existing .glb path: ' + value)
     return {'id': str(path), 'name': path.stem, 'path': str(path), 'pack': 'local fixture',
@@ -82,6 +120,7 @@ def resolve_asset(value):
 
 def godot():
     candidates = [os.environ.get('SCENEFIT_GODOT'),
+                  str(ROOT/'runtime/godot/Godot_v4.7.2-stable_win64.exe'),
                   str(Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs/Godot/Godot_v4.7.2-stable_win64.exe'),
                   shutil.which('godot.exe'), shutil.which('godot4.exe')]
     for candidate in candidates:
@@ -167,6 +206,7 @@ def main():
     p = sub.add_parser('shortlist'); p.add_argument('action', choices=['list','add','remove']); p.add_argument('asset', nargs='?'); p.add_argument('--note', default='')
     sub.add_parser('fixtures'); sub.add_parser('verify')
     p = sub.add_parser('launch'); p.add_argument('--verify', action='store_true')
+    sub.add_parser('doctor')
     args = parser.parse_args()
     if args.command == 'catalog':
         result = refresh(args.library)
@@ -182,7 +222,7 @@ def main():
             r['largest_dimension_ratio_to_first'] = round(max(r['bounds']['size'])/baseline,6) if baseline else None
         result = {'reports': reports, 'unit_assumption': 'One Godot unit interpreted as one meter; verify source units.'}
     elif args.command == 'shortlist':
-        result = read(SHORTLIST) if SHORTLIST.exists() else {'schema_version': 1, 'items': []}
+        result = read_shortlist()
         if args.action != 'list':
             if not args.asset:
                 raise ValueError('shortlist add/remove requires an asset')
@@ -191,17 +231,22 @@ def main():
             if args.action == 'add':
                 result['items'].append({'asset': asset, 'note': args.note})
             result['items'].sort(key=lambda x: x['asset']['id'])
-            save(SHORTLIST, result)
+            save_shortlist(result)
     elif args.command == 'fixtures':
         for name, scale, missing in [('unit-cube',1,False),('huge-cube',100,False),('missing-texture',1,True)]:
             fixture(ROOT/f'fixtures/{name}.glb',scale,missing)
         result = {'fixtures': ['fixtures/unit-cube.glb','fixtures/huge-cube.glb','fixtures/missing-texture.glb']}
     elif args.command == 'verify' or (args.command == 'launch' and args.verify):
         result = verify()
+    elif args.command == 'doctor':
+        executable = godot()
+        probe = subprocess.run([executable, '--headless', '--version'], capture_output=True, text=True, timeout=30, check=True)
+        result = {'ok': True, 'python': sys.executable, 'python_version': sys.version.split()[0], 'godot': executable, 'godot_version': probe.stdout.strip(), 'data_directory': str(DATA)}
     else:
-        catalog()
+        if not CATALOG.exists():
+            catalog()
         # User-invoked interactive launch only; test paths always use --headless.
-        subprocess.Popen([godot(), '--path', str(ROOT)], cwd=ROOT)
+        subprocess.Popen([godot(), '--path', str(ROOT)], cwd=ROOT, env={**os.environ, 'SCENEFIT_PYTHON': sys.executable})
         result = {'launched': True, 'project': str(ROOT)}
     sys.stdout.write(encode(result))
 
@@ -209,6 +254,6 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (ValueError, OSError, KeyError, AssertionError, subprocess.TimeoutExpired) as error:
+    except (ValueError, OSError, KeyError, AssertionError, subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
         sys.stdout.write(encode({'ok': False, 'error': str(error)}))
         sys.exit(1)

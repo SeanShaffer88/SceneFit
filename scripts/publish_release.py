@@ -30,7 +30,7 @@ def sha(path):
 def release_by_tag(base, tag):
     # The releases/tags endpoint can return 404 for an unpublished draft.
     # Authenticated release listings include drafts visible to this publisher.
-    pages = json.loads(gh('api', base + '/releases?per_page=100', '--paginate', '--slurp'))
+    pages = json.loads(gh('api', base + '/releases?per_page=100', '--paginate', '--slurp', '--header', 'Cache-Control: no-cache'))
     matches = [release for page in pages for release in page if release['tag_name'] == tag]
     if len(matches) > 1:
         raise ValueError('Multiple releases match the tag')
@@ -57,12 +57,23 @@ def publish(repository, tag, directory):
     verified = json.loads((directory/'verification.json').read_text())
     if tag != manifest['tag'] or tag != 'v' + manifest['version']:
         raise ValueError('Tag/manifest mismatch')
-    if not verified['ok'] or any(verified[k] != manifest[k] for k in ('commit','sha256','archive','version')):
+    if not verified['ok'] or any(verified[k] != manifest[k] for k in ('commit','version')):
         raise ValueError('Verification belongs to a different artifact')
-    archive = directory/manifest['archive']
-    if archive.parent.resolve() != directory.resolve() or sha(archive) != manifest['sha256']:
-        raise ValueError('Verified ZIP has changed')
-    if (directory/'SHA256SUMS.txt').read_text().strip() != manifest['sha256'] + '  ' + archive.name:
+    packages = manifest['packages'] if manifest.get('schema_version') == 2 else [manifest]
+    reports = verified['packages'] if manifest.get('schema_version') == 2 else [verified]
+    if len(packages) != len(reports): raise ValueError('Package verification count mismatch')
+    archives = []
+    for package, report in zip(packages,reports):
+        if not report['ok'] or any(report[k] != package[k] for k in ('commit','sha256','archive','version')):
+            raise ValueError('Package verification mismatch')
+        if any(package[k] != manifest[k] for k in ('commit','version','tag')):
+            raise ValueError('Mixed release source revisions')
+        archive = directory/package['archive']
+        if archive.parent.resolve() != directory.resolve() or sha(archive) != package['sha256']:
+            raise ValueError('Verified ZIP has changed')
+        archives.append(archive)
+    expected_sums = '\n'.join(p['sha256']+'  '+p['archive'] for p in packages)
+    if (directory/'SHA256SUMS.txt').read_text().strip() != expected_sums:
         raise ValueError('Checksum file mismatch')
     base = 'repos/' + repository
     ref = api(base + '/git/ref/tags/' + tag)['object']
@@ -73,7 +84,7 @@ def publish(repository, tag, directory):
     if ref['type'] != 'commit' or ref['sha'] != manifest['commit']:
         raise ValueError('Remote tag points at a different commit; refusing to retag')
     notes = Path(__file__).resolve().parents[1]/'docs/releases'/ (tag + '.md')
-    expected = [archive, directory/'SHA256SUMS.txt', directory/'release-manifest.json', directory/'verification.json']
+    expected = [*archives, directory/'SHA256SUMS.txt', directory/'release-manifest.json', directory/'verification.json']
     desired = {path.name: sha(path) for path in expected}
 
     def check_assets(release):

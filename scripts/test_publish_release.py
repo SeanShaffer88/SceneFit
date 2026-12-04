@@ -11,7 +11,7 @@ class DraftDiscoveryTests(unittest.TestCase):
         with patch.object(publish_release, 'gh', return_value=json.dumps([
                 [{'tag_name': 'v0.1.0', 'draft': True}], [draft]])) as command:
             self.assertEqual(publish_release.release_by_tag('repos/owner/repo', 'v0.1.1'), draft)
-        command.assert_called_once_with('api', 'repos/owner/repo/releases?per_page=100', '--paginate', '--slurp')
+        command.assert_called_once_with('api', 'repos/owner/repo/releases?per_page=100', '--paginate', '--slurp', '--header', 'Cache-Control: no-cache')
 
     def test_missing_release(self):
         with patch.object(publish_release, 'gh', return_value='[[]]'):

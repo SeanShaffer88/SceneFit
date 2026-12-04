@@ -1,4 +1,16 @@
-# Verification on 2026-12-04
+# Verification history
+
+## 0.2.0 reliability and packaging pass — 2026-12-04
+
+- Python and Godot shortlist regression checks refuse broken JSON, invalid schemas and incomplete records without changing original or backup bytes. Valid replacements retain a byte-for-byte backup.
+- The actual main scene now tests stale background results, latest selection, one occupied slot, and a failed library refresh preserving the existing index.
+- Local rendered checks ran through the main entry point with the OpenGL compatibility renderer on NVIDIA GeForce RTX 5050, driver 621.24. The real Kenney box's color map was visible. The unit, huge-scale and missing-texture fixtures rendered successfully; the deliberately absent image emitted its expected importer warning.
+- App-local synthetic mouse and keyboard events exercised filter focus and typing, list selection, baseline pinning and preview fitting. Captures covered 1280×800, a 1000×720 window request, and 150% application scaling; the page scrolled to make shortlist controls reachable. Screenshots and logs stay local under `verification/visual/` and `verification/visual-run.json`.
+- The user coordinated desktop availability before rendered window checks. No global display settings or unrelated apps were changed. OS-level mouse/keyboard injection and Windows-wide DPI changes were not exercised. The computer-use plugin requires `node_repl` for native input, which this session did not expose; app-local event tests were used instead.
+- The portable package uses private, checksum-pinned Python 3.15.2 and Godot 4.7.2 runtimes, with their original notices. Source and portable ZIPs are independently checked after extraction. Portable verification checks that detected runtime paths point inside the extracted archive.
+- CI covers main-branch pushes, pull requests and tags. Only tag runs publish. Existing published assets and tags are not moved or overwritten.
+
+## Initial 0.1.x checks — 2026-12-04
 
 All checks ran in isolated headless processes. No desktop, mouse or keyboard control was used. No global settings were changed.
 

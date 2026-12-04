@@ -21,6 +21,8 @@ library_files = [sf.DEFAULT_CATALOG/'Catalog/files.csv',sf.DEFAULT_CATALOG/'Cata
     sf.DEFAULT_CATALOG/'3D/Architecture and props/kenney-factory-kit/Models/GLB format/box-small.glb']
 before = {str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in library_files}
 shortlist_before = sf.SHORTLIST.read_bytes() if sf.SHORTLIST.exists() else None
+backup_path = sf.SHORTLIST.with_suffix('.json.bak')
+backup_before = backup_path.read_bytes() if backup_path.exists() else None
 try:
     command = "& '" + str(root/'Launch SceneFit.cmd').replace("'","''") + "' --verify"
     proc = subprocess.run(['powershell.exe','-NoProfile','-Command',command],cwd=root.parent,
@@ -59,3 +61,7 @@ finally:
         sf.SHORTLIST.unlink(missing_ok=True)
     else:
         sf.SHORTLIST.write_bytes(shortlist_before)
+    if backup_before is None:
+        backup_path.unlink(missing_ok=True)
+    else:
+        backup_path.write_bytes(backup_before)

@@ -2,7 +2,9 @@ name: Release
 
 on:
   push:
+    branches: ['main']
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -26,16 +28,13 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - name: Fetch checksum-pinned Godot for headless checks
+      - name: Fetch private checksum-pinned runtimes
         run: |
-          $url = 'https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip'
-          $archive = Join-Path $env:RUNNER_TEMP 'godot.zip'
-          Invoke-WebRequest -Uri $url -OutFile $archive
-          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash.ToLowerInvariant()
-          if ($sha -ne '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953') { throw 'Godot checksum mismatch' }
-          $tools = Join-Path $env:RUNNER_TEMP 'scenefit-godot'
-          Expand-Archive -LiteralPath $archive -DestinationPath $tools
-          "SCENEFIT_GODOT=$(Join-Path $tools 'Godot_v4.7.2-stable_win64.exe')" >> $env:GITHUB_ENV
+          $runtime = Join-Path $env:RUNNER_TEMP 'scenefit-runtime'
+          python scripts/fetch_runtime.py --output $runtime --cache (Join-Path $env:RUNNER_TEMP 'scenefit-downloads')
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime preparation failed' }
+          "SCENEFIT_RUNTIME=$runtime" >> $env:GITHUB_ENV
+          "SCENEFIT_GODOT=$(Join-Path $runtime 'godot/Godot_v4.7.2-stable_win64.exe')" >> $env:GITHUB_ENV
           "SCENEFIT_PYTHON=$((Get-Command python).Source)" >> $env:GITHUB_ENV
       - name: Package committed source and check tag version
         env:
@@ -43,19 +42,30 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           if ($env:RELEASE_REF.StartsWith('refs/tags/')) {
-            python scripts/build_release.py --tag $env:RELEASE_TAG
+            python scripts/build_release.py --tag $env:RELEASE_TAG --output dist/source
+            if ($LASTEXITCODE -ne 0) { throw 'Source build failed' }
+            python scripts/build_release.py --tag $env:RELEASE_TAG --output dist/portable --runtime $env:SCENEFIT_RUNTIME
           } else {
-            python scripts/build_release.py
+            python scripts/build_release.py --output dist/source
+            if ($LASTEXITCODE -ne 0) { throw 'Source build failed' }
+            python scripts/build_release.py --output dist/portable --runtime $env:SCENEFIT_RUNTIME
           }
           if ($LASTEXITCODE -ne 0) { throw 'Package build failed' }
       - name: Check release publisher draft discovery
         run: python scripts/test_publish_release.py
+      - name: Check shortlist safety and fresh startup
+        run: python -m unittest discover -s tests -v
       - name: Verify the extracted release through its entry points
-        run: python scripts/verify_release.py
+        run: |
+          python scripts/verify_release.py --directory dist/source --report dist/source/verification.json
+          if ($LASTEXITCODE -ne 0) { throw 'Source verification failed' }
+          python scripts/verify_release.py --directory dist/portable --report dist/portable/verification.json
+          if ($LASTEXITCODE -ne 0) { throw 'Portable verification failed' }
+          python scripts/assemble_release.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: scenefit-release
-          path: dist/*
+          path: dist/release/*
           if-no-files-found: error
           retention-days: 30
 

@@ -9,7 +9,7 @@ The desktop interface runs in Godot. A Python standard-library CLI exposes the c
 ## What it does
 
 - Search catalog GLBs by model, pack, or category.
-- Replace the current model at the same scene origin, keeping camera and lighting fixed.
+- Replace the current model at the same scene origin, keeping camera and lighting fixed. Background imports keep the interface available, and rapid switches keep the latest request.
 - Inspect imported bounds, center, bottom offset, mesh surfaces, material properties, and loaded base-color textures.
 - Pin a baseline and compare the next candidate's largest dimension and bottom offset.
 - Preview manual scale adjustments or fit a model to 2 m without editing the source.
@@ -24,11 +24,13 @@ SceneFit reads models from their existing locations. It does not reorganize the 
 - A Godot **4** executable. Tested with Godot **4.7.2** and Python **3.15**.
 - An existing catalog in the format below, or the included empty catalog for a fixture-only trial.
 
-Blender is optional and used only for an independent geometry check. No assets from the developer's local GodotAssets library are included in this repository. The three small GLBs in `fixtures/` are original generated cubes.
+These requirements apply to the source distribution. The Windows x64 portable ZIP includes private Python 3.15.2 and Godot 4.7.2 runtimes with their notices. Blender is optional and used only for an independent geometry check. No assets from the developer's local GodotAssets library are included in this repository. The three small GLBs in `fixtures/` are original generated cubes.
 
 ## Quick start
 
-Download the Windows source ZIP from [Releases](https://github.com/SeanShaffer88/SceneFit/releases/latest). Python and Godot are installed separately; this distribution is not a standalone executable. A SHA256 checksum and verification report accompany each release.
+Download the **Windows x64 portable ZIP** from [Releases](https://github.com/SeanShaffer88/SceneFit/releases/latest), extract it into a writable folder, and double-click **Launch SceneFit.cmd**. No runtime installation is needed. Use **Choose library...** to select a library root, or try the original fixtures immediately. **Refresh** rebuilds SceneFit's index without changing the library. A failed refresh preserves the previous index.
+
+The source ZIP is also available and requires separately installed Python and Godot. Checksums, manifests, and verification reports accompany both distributions.
 
 Clone this repository or download and extract its source ZIP. Open PowerShell in the SceneFit folder.
 
@@ -39,7 +41,7 @@ $env:SCENEFIT_PYTHON = 'C:\Path\To\python.exe'
 $env:SCENEFIT_GODOT = 'C:\Path\To\Godot.exe'
 ```
 
-The Windows launchers use `SCENEFIT_PYTHON` when set, then `C:\Python315\python.exe` if present, then `python.exe` on PATH. Godot detection checks `SCENEFIT_GODOT`, the tested installation under `%LOCALAPPDATA%\Programs\Godot`, then `godot.exe` or `godot4.exe` on PATH. An explicit path is the most portable choice.
+The Windows launchers use `SCENEFIT_PYTHON` when set, then bundled Python, then `C:\Python315\python.exe` if present, then `python.exe` on PATH. Godot detection checks `SCENEFIT_GODOT`, bundled Godot, the tested installation under `%LOCALAPPDATA%\Programs\Godot`, then `godot.exe` or `godot4.exe` on PATH. Run `SceneFit CLI.cmd doctor` to inspect the detected tools. `SCENEFIT_DATA_DIR` can override the default local data directory.
 
 **With an existing asset library:**
 
@@ -48,7 +50,7 @@ The Windows launchers use `SCENEFIT_PYTHON` when set, then `C:\Python315\python.
 & '.\Launch SceneFit.cmd'
 ```
 
-If `GodotAssets` is beside the SceneFit folder, the launcher can build its index automatically. Once indexed, you can also double-click **Launch SceneFit.cmd**; tool paths must be available to that process.
+If `GodotAssets` is beside the SceneFit folder, the launcher can build its index automatically. Otherwise it opens with test fixtures and the library picker. Tool paths must be available to the launching process when using the source distribution.
 
 **Try it without an asset library:**
 
@@ -83,7 +85,7 @@ From this folder, run `python scenefit.py ...` or use the Windows wrapper:
 & '.\SceneFit CLI.cmd' fixtures
 ```
 
-`inspect` and `compare` accept exact catalog IDs or local GLB paths. Relative file paths resolve from the current working directory. Even when inspecting an arbitrary GLB, initialize a catalog first; the empty example is sufficient.
+`inspect` and `compare` accept exact catalog IDs or local GLB paths. Relative file paths resolve from the current working directory. Existing local GLBs can be inspected before any catalog is initialized.
 
 Successful commands emit JSON to stdout. Runtime failures emit `{ "ok": false, "error": "..." }` and exit with code 1; argument usage errors use argparse's standard stderr and exit code 2. For unchanged files and inputs, reports are repeatable and contain no timestamps. Godot import logs are captured during inspection.
 
@@ -122,7 +124,7 @@ License, source, and evidence are optional pack metadata. Evidence paths refer t
 | `fixtures/` | Original test GLBs; regenerate with the `fixtures` command |
 | `verification/` | Developer check notes and locally generated test reports |
 
-Generated catalog data, shortlists, verification output, and Godot caches are excluded from Git. Back up your shortlist if needed. Run one shortlist writer at a time; simultaneous GUI and CLI edits are not merged.
+Generated catalog data, shortlists, verification output, and Godot caches are excluded from Git. Each valid replacement saves the previous bytes to `data/shortlist.json.bak`. Invalid JSON or malformed shortlist records block writes and preserve both the original and last valid backup. Repair the JSON or restore the backup before saving again. Keep a separate backup for long-term recovery. Run one shortlist writer at a time; simultaneous GUI and CLI edits are not merged.
 
 ## Verification and limits
 
@@ -137,22 +139,26 @@ python test_cli.py
 
 Those checks depend on the external `kenney-factory-kit` catalog entry named `box-small`; it is not bundled. `blender_check.py` additionally expects the original sibling `GodotAssets` layout. For an independent fixture trial, use the empty catalog quick start and the CLI `compare` command above.
 
-This first version handles small individual GLBs synchronously, so large files can briefly pause the UI. Bounds describe transformed static mesh AABBs, not animation poses, shader displacement, or exact occupied volume. Scale warnings use a largest dimension below 0.01 m or above 10 m; pivot warnings use a 0.05 m offset. Material and texture checks are heuristics, not a complete glTF validator.
+One background worker imports GLBs while the UI remains available. Selecting another candidate queues the latest request and discards stale results. Large GPU uploads can still briefly pause rendering. Bounds describe transformed static mesh AABBs, not animation poses, shader displacement, or exact occupied volume. Scale warnings use a largest dimension below 0.01 m or above 10 m; pivot warnings use a 0.05 m offset. Material and texture checks are heuristics, not a complete glTF validator.
 
-Actual rendered appearance, interactive mouse/keyboard behavior, and graphics-driver compatibility have not been verified. Headless checks do not establish visual correctness or asset rights. Other formats, automatic conversion, and multi-file staging are outside this version.
+Rendered UI checks passed with the OpenGL compatibility renderer on an NVIDIA RTX 5050, including a real catalog texture, fixture rendering, scripted input events, resizing, and 150% application scaling. The page scrolls when controls need more space. Physical desktop input, Windows-wide DPI changes, and other GPU drivers remain unverified. Headless checks do not establish visual correctness or asset rights. Other formats, automatic conversion, and multi-file staging are outside this version.
 
 ## Building a release
 
-`VERSION` is the application version. Commit the changes and matching `docs/releases/vVERSION.md` notes, then push a matching stable tag such as `v0.1.1`. The [Release workflow](.github/workflows/release.yml) builds a source-only Windows ZIP from the tag's committed Git bytes, verifies its inventory and hashes, and tests the extracted CLI and Godot UI headlessly with original fixtures. It publishes a draft only after downloading and checking each uploaded asset.
+`VERSION` is the application version. Commit the changes and matching `docs/releases/vVERSION.md` notes, then push a matching stable tag such as `v0.2.0`. The [workflow](.github/workflows/release.yml) checks main-branch pushes and pull requests without publishing. For tags, it builds source and Windows x64 portable ZIPs from the same committed source, verifies inventories and hashes, and tests the extracted CLI and Godot UI headlessly with original fixtures. It publishes a draft only after downloading and checking each uploaded asset.
 
 Manual **Run workflow** builds and tests an Actions artifact without creating a GitHub release. Maintainers can reproduce the packaging steps locally on Windows:
 
 ```powershell
-python scripts/build_release.py --tag v0.1.1
-python scripts/verify_release.py
+python scripts/fetch_runtime.py --output verification/portable-runtime --cache verification/portable-cache
+python scripts/build_release.py --tag v0.2.0 --output dist/source
+python scripts/build_release.py --tag v0.2.0 --output dist/portable --runtime verification/portable-runtime
+python scripts/verify_release.py --directory dist/source --report dist/source/verification.json
+python scripts/verify_release.py --directory dist/portable --report dist/portable/verification.json
+python scripts/assemble_release.py
 ```
 
-The scripts require a committed ref containing the release version and notes. Packages exclude local data, third-party models, and runtime dependencies. Existing remote tags and assets must match exactly; publication does not overwrite mismatches.
+The scripts require a committed ref containing the release version and notes. Both distributions exclude local data and third-party models. The portable archive includes checksum-pinned runtimes and their upstream notices. Existing remote tags and assets must match exactly; publication does not overwrite mismatches.
 
 ## License
 
