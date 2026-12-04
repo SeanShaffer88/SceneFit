@@ -1,0 +1,7 @@
+.godot/
+__pycache__/
+data/
+verification/*
+!verification/NOTES.md
+*.tmp
+*.uid
