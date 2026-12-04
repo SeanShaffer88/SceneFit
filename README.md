@@ -28,6 +28,8 @@ Blender is optional and used only for an independent geometry check. No assets f
 
 ## Quick start
 
+Download the Windows source ZIP from [Releases](https://github.com/SeanShaffer88/SceneFit/releases/latest). Python and Godot are installed separately; this distribution is not a standalone executable. A SHA256 checksum and verification report accompany each release.
+
 Clone this repository or download and extract its source ZIP. Open PowerShell in the SceneFit folder.
 
 If necessary, point the launchers at your installed tools. These variables apply to the current shell; they do not change system settings:
@@ -138,6 +140,19 @@ Those checks depend on the external `kenney-factory-kit` catalog entry named `bo
 This first version handles small individual GLBs synchronously, so large files can briefly pause the UI. Bounds describe transformed static mesh AABBs, not animation poses, shader displacement, or exact occupied volume. Scale warnings use a largest dimension below 0.01 m or above 10 m; pivot warnings use a 0.05 m offset. Material and texture checks are heuristics, not a complete glTF validator.
 
 Actual rendered appearance, interactive mouse/keyboard behavior, and graphics-driver compatibility have not been verified. Headless checks do not establish visual correctness or asset rights. Other formats, automatic conversion, and multi-file staging are outside this version.
+
+## Building a release
+
+`VERSION` is the application version. Commit the changes and matching `docs/releases/vVERSION.md` notes, then push a matching stable tag such as `v0.1.0`. The [Release workflow](.github/workflows/release.yml) builds a source-only Windows ZIP from the tag's committed Git bytes, verifies its inventory and hashes, and tests the extracted CLI and Godot UI headlessly with original fixtures. It publishes a draft only after downloading and checking each uploaded asset.
+
+Manual **Run workflow** builds and tests an Actions artifact without creating a GitHub release. Maintainers can reproduce the packaging steps locally on Windows:
+
+```powershell
+python scripts/build_release.py --tag v0.1.0
+python scripts/verify_release.py
+```
+
+The scripts require a committed ref containing the release version and notes. Packages exclude local data, third-party models, and runtime dependencies. Existing remote tags and assets must match exactly; publication does not overwrite mismatches.
 
 ## License
 

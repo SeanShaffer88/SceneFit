@@ -39,10 +39,10 @@ func _ready() -> void:
 	build_ui()
 	build_stage()
 	filter_assets("")
-	if args.has("--verify-ui"):
+	if args.has("--verify-ui") or args.has("--verify-fixtures"):
 		await get_tree().process_frame
 		await get_tree().process_frame
-		verify_ui()
+		verify_ui(args.has("--verify-fixtures"))
 
 func load_catalog() -> void:
 	if FileAccess.file_exists(CATALOG):
@@ -313,13 +313,14 @@ func remove_selected() -> void:
 func update_shortlist_count() -> void:
 	shortlist_label.text = "%d saved in data/shortlist.json" % read_shortlist().items.size()
 
-func verify_ui() -> void:
+func verify_ui(fixtures_only = false) -> void:
 	# Preserve any developer shortlist exactly. Test real UI callbacks with disposable data.
 	var had_shortlist = FileAccess.file_exists(SHORTLIST)
 	var original = FileAccess.get_file_as_bytes(SHORTLIST) if had_shortlist else PackedByteArray()
 	if info.get_global_rect().end.x > size.x + 1 or status.get_global_rect().end.y > size.y + 1:
 		fail_verify("layout exceeds viewport: window %s, info %s, status %s" % [size,info.get_global_rect(),status.get_global_rect()]); return
-	filter_assets("box-small")
+	fixture_mode = fixtures_only
+	filter_assets("unit-cube" if fixtures_only else "box-small")
 	if filtered.is_empty(): fail_verify("catalog filter"); return
 	select_index(0)
 	if not report.get("ok",false): fail_verify("catalog import"); return
@@ -343,7 +344,7 @@ func verify_ui() -> void:
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SHORTLIST))
 	if not found: fail_verify("shortlist persistence"); return
-	print("SCENEFIT_UI_OK: filter, catalog import, baseline, swap, fit, shortlist save/read/remove")
+	print("SCENEFIT_UI_OK: filter, model import, baseline, swap, fit, shortlist save/read/remove")
 	get_tree().quit(0)
 
 func fail_verify(message: String) -> void:

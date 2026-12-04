@@ -1,0 +1,97 @@
+"""Publish a verified tagged package. Existing tags/assets must match exactly."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+def gh(*args, missing_ok=False):
+    run = subprocess.run(['gh', *args], capture_output=True, text=True, encoding='utf-8')
+    if run.returncode:
+        if missing_ok and 'HTTP 404' in run.stderr:
+            return None
+        raise RuntimeError(run.stderr or run.stdout)
+    return run.stdout
+
+
+def api(path, missing_ok=False):
+    result = gh('api', path, missing_ok=missing_ok)
+    return json.loads(result) if result is not None else None
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def publish(repository, tag, directory):
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
+        raise ValueError('Expected owner/repository')
+    if not re.fullmatch(r'v\d+\.\d+\.\d+', tag):
+        raise ValueError('Expected stable version tag, e.g. v0.1.0')
+    manifest = json.loads((directory/'release-manifest.json').read_text())
+    verified = json.loads((directory/'verification.json').read_text())
+    if tag != manifest['tag'] or tag != 'v' + manifest['version']:
+        raise ValueError('Tag/manifest mismatch')
+    if not verified['ok'] or any(verified[k] != manifest[k] for k in ('commit','sha256','archive','version')):
+        raise ValueError('Verification belongs to a different artifact')
+    archive = directory/manifest['archive']
+    if archive.parent.resolve() != directory.resolve() or sha(archive) != manifest['sha256']:
+        raise ValueError('Verified ZIP has changed')
+    if (directory/'SHA256SUMS.txt').read_text().strip() != manifest['sha256'] + '  ' + archive.name:
+        raise ValueError('Checksum file mismatch')
+    base = 'repos/' + repository
+    ref = api(base + '/git/ref/tags/' + tag)['object']
+    for _ in range(5):
+        if ref['type'] == 'commit': break
+        if ref['type'] != 'tag': raise ValueError('Unsupported Git ref type')
+        ref = api(base + '/git/tags/' + ref['sha'])['object']
+    if ref['type'] != 'commit' or ref['sha'] != manifest['commit']:
+        raise ValueError('Remote tag points at a different commit; refusing to retag')
+    notes = Path(__file__).resolve().parents[1]/'docs/releases'/ (tag + '.md')
+    expected = [archive, directory/'SHA256SUMS.txt', directory/'release-manifest.json', directory/'verification.json']
+    desired = {path.name: sha(path) for path in expected}
+
+    def check_assets(release):
+        actual = {asset['name'] for asset in release['assets']}
+        if actual - desired.keys():
+            raise ValueError('Existing release contains unexpected assets; refusing to overwrite')
+        with tempfile.TemporaryDirectory(prefix='scenefit-download-') as temporary:
+            for name in sorted(actual):
+                gh('release','download',tag,'--repo',repository,'--pattern',name,'--dir',temporary)
+                if sha(Path(temporary)/name) != desired[name]:
+                    raise ValueError('Remote asset differs: ' + name + '; refusing to overwrite')
+        return actual
+
+    release = api(base + '/releases/tags/' + tag, missing_ok=True)
+    if release is None:
+        gh('release','create',tag,'--repo',repository,'--verify-tag','--draft',
+           '--title','SceneFit ' + tag,'--notes-file',str(notes))
+        release = api(base + '/releases/tags/' + tag)
+    actual = check_assets(release)
+    if not release['draft'] and actual != set(desired):
+        raise ValueError('Published release is incomplete; refusing implicit asset changes')
+    for path in expected:
+        if path.name not in actual:
+            gh('release','upload',tag,str(path),'--repo',repository)
+    release = api(base + '/releases/tags/' + tag)
+    if check_assets(release) != set(desired):
+        raise ValueError('Release asset inventory is incomplete')
+    if release['draft']:
+        gh('release','edit',tag,'--repo',repository,'--draft=false','--latest')
+    result = api(base + '/releases/tags/' + tag)
+    if result['draft'] or result['prerelease']:
+        raise ValueError('Release did not reach the expected published state')
+    return {'ok': True, 'url': result['html_url'], 'tag': tag, 'commit': manifest['commit'],
+            'downloaded_asset_sha256': desired}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repository', required=True)
+    parser.add_argument('--tag', required=True)
+    parser.add_argument('--directory', type=Path, default=Path('dist'))
+    args = parser.parse_args()
+    print(json.dumps(publish(args.repository, args.tag, args.directory.resolve()), indent=2))

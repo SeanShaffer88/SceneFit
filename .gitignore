@@ -5,3 +5,4 @@ verification/*
 !verification/NOTES.md
 *.tmp
 *.uid
+dist/

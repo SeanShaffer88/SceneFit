@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0 — First release
+
+- Added a tag-triggered GitHub Actions workflow that packages committed source and runs headless checks against the extracted Windows ZIP.
+- Added release version metadata, per-file hashes, a ZIP checksum, and packaged verification evidence.
+- Added fixture-only UI verification so releases can be tested without the private asset library.
+- Added release publishing that verifies uploaded bytes before publication and refuses mismatched existing tags or assets.
+
 ## Repository publication
 
 - Expanded the README with portable setup, catalog schema, CLI examples, verification requirements, and known limits.
