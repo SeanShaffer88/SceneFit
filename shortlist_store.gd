@@ -25,16 +25,19 @@ static func read_from(path: String) -> Dictionary:
 	var file = FileAccess.open(path, FileAccess.READ)
 	if file == null: return {"ok": false, "error": "Cannot read shortlist: %s" % FileAccess.get_open_error()}
 	var json = JSON.new()
-	var code = json.parse(file.get_as_text())
+	var code = json.parse(file.get_as_text().trim_prefix("\uFEFF"))
 	if code != OK: return {"ok": false, "error": "Invalid shortlist JSON on line %d. Original file preserved." % json.get_error_line()}
 	var error = validate(json.data)
 	if not error.is_empty(): return {"ok": false, "error": error + " Original file preserved."}
 	return {"ok": true, "data": json.data}
 
 static func write_text(path: String, text: String) -> Error:
+	return write_bytes(path, text.to_utf8_buffer())
+
+static func write_bytes(path: String, bytes: PackedByteArray) -> Error:
 	var file = FileAccess.open(path, FileAccess.WRITE)
 	if file == null: return FileAccess.get_open_error()
-	file.store_string(text)
+	file.store_buffer(bytes)
 	file.flush()
 	return file.get_error()
 
@@ -46,7 +49,7 @@ static func save_to(path: String, data: Dictionary) -> Dictionary:
 	var code = DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if code != OK: return {"ok": false, "error": "Cannot create shortlist folder: %s" % code}
 	if FileAccess.file_exists(path):
-		code = write_text(path + ".bak.tmp", FileAccess.get_file_as_string(path))
+		code = write_bytes(path + ".bak.tmp", FileAccess.get_file_as_bytes(path))
 		if code == OK: code = DirAccess.rename_absolute(path + ".bak.tmp", path + ".bak")
 		if code != OK: return {"ok": false, "error": "Backup could not be saved; shortlist unchanged: %s" % code}
 	code = write_text(path + ".tmp", JSON.stringify(data, "  ", true) + "\n")

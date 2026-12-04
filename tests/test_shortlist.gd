@@ -18,6 +18,11 @@ func _initialize() -> void:
 	var original = FileAccess.get_file_as_bytes(path)
 	check(Store.save_to(path, second).ok, "replacement save")
 	check(FileAccess.get_file_as_bytes(path + ".bak") == original, "backup preserves previous bytes")
+	var formatted = PackedByteArray([239,187,191]) + (" \r\n" + JSON.stringify(first, "\t") + "\r\n").to_utf8_buffer()
+	Store.write_bytes(path, formatted)
+	check(Store.read_from(path).ok, "UTF-8 BOM is supported")
+	check(Store.save_to(path, second).ok, "replace formatted JSON")
+	check(FileAccess.get_file_as_bytes(path + ".bak") == formatted, "BOM and whitespace backup bytes preserved")
 	var two_libraries = first.duplicate(true)
 	var other = first.items[0].duplicate(true)
 	other.asset.path = "another-library/one.glb"
