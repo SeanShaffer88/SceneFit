@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Wait briefly for a newly created GitHub draft to appear before requiring a publication-job retry. These retries only read remote state and never create duplicate drafts.
+
 ## 0.1.1 — First published release
 
 - Fixed release publication to discover unpublished drafts through authenticated, paginated release listings.

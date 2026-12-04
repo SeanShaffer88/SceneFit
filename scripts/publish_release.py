@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 
 
 def gh(*args, missing_ok=False):
@@ -34,6 +35,17 @@ def release_by_tag(base, tag):
     if len(matches) > 1:
         raise ValueError('Multiple releases match the tag')
     return matches[0] if matches else None
+
+
+def wait_for_created_draft(base, tag):
+    # Retry reads only: never create a second draft after an uncertain response.
+    for delay in (0, 1, 2, 4, 8, 16):
+        if delay:
+            time.sleep(delay)
+        release = release_by_tag(base, tag)
+        if release is not None:
+            return release
+    raise ValueError('Created draft not yet visible; rerun after checking remote state')
 
 
 def publish(repository, tag, directory):
@@ -79,9 +91,7 @@ def publish(repository, tag, directory):
     if release is None:
         gh('release','create',tag,'--repo',repository,'--verify-tag','--draft',
            '--title','SceneFit ' + tag,'--notes-file',str(notes))
-        release = release_by_tag(base, tag)
-        if release is None:
-            raise ValueError('Created draft not yet visible; rerun after checking remote state')
+        release = wait_for_created_draft(base, tag)
     actual = check_assets(release)
     if not release['draft'] and actual != set(desired):
         raise ValueError('Published release is incomplete; refusing implicit asset changes')

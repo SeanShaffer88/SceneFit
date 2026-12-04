@@ -17,6 +17,14 @@ class DraftDiscoveryTests(unittest.TestCase):
         with patch.object(publish_release, 'gh', return_value='[[]]'):
             self.assertIsNone(publish_release.release_by_tag('repos/owner/repo', 'v0.1.1'))
 
+    def test_waits_for_draft_visibility_without_creating_another(self):
+        draft = {'tag_name': 'v0.1.1', 'draft': True}
+        with patch.object(publish_release, 'release_by_tag', side_effect=[None, None, draft]) as lookup:
+            with patch.object(publish_release.time, 'sleep') as sleep:
+                self.assertEqual(publish_release.wait_for_created_draft('repos/owner/repo', 'v0.1.1'), draft)
+        self.assertEqual(lookup.call_count, 3)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 2])
+
 
 if __name__ == '__main__':
     unittest.main()
