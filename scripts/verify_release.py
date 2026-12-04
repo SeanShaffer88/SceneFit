@@ -44,9 +44,10 @@ def verify(directory, report_path):
                    'SCENEFIT_DATA_DIR': str(project/'data')}
     if portable_godot.exists(): environment['SCENEFIT_GODOT'] = str(portable_godot)
 
-    def cli(command, expected=0):
+    def cli(command, expected=0, launcher=False):
+        wrapper = 'Launch SceneFit.cmd' if launcher else 'SceneFit CLI.cmd'
         run = subprocess.run(['powershell.exe', '-NoProfile', '-Command',
-                              "& '.\\SceneFit CLI.cmd' " + command], cwd=project, env=environment,
+                              "& '.\\" + wrapper + "' " + command], cwd=project, env=environment,
                              capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=90)
         if run.returncode != expected or run.stderr:
             raise ValueError('CLI failed: ' + run.stdout + run.stderr)
@@ -77,11 +78,9 @@ def verify(directory, report_path):
     if manifest.get('distribution') == 'portable':
         if Path(doctor['python']).resolve() != portable_python.resolve() or Path(godot).resolve() != portable_godot.resolve():
             raise ValueError('Portable package used an external runtime')
-    run = subprocess.run([godot, '--headless', '--path', str(project), '--', '--verify-fixtures'],
-                         cwd=project, env=environment, capture_output=True, text=True,
-                         encoding='utf-8', errors='replace', timeout=90)
-    if run.returncode or run.stderr or 'SCENEFIT_UI_OK' not in run.stdout:
-        raise ValueError('Packaged UI check failed: ' + run.stdout + run.stderr)
+    startup = cli('--smoke',launcher=True)
+    if not startup.get('ok') or 'SCENEFIT_UI_OK' not in startup['ui_log']:
+        raise ValueError('Packaged launcher check failed')
     store = subprocess.run([godot, '--headless', '--path', str(project), '--script', 'tests/test_shortlist.gd'],
                           cwd=project, env=environment, capture_output=True, text=True, timeout=90)
     if store.returncode or store.stderr or 'SCENEFIT_STORE_OK' not in store.stdout:
@@ -93,7 +92,7 @@ def verify(directory, report_path):
                          'scale and missing-texture warnings', 'CLI shortlist persistence',
                          'missing asset error', 'packaged UI filter/swap/baseline/fit/shortlist callbacks',
                          'malformed shortlist bytes and backup preserved'],
-              'ui_stdout': run.stdout.strip(), 'python': doctor['python_version'],
+              'ui_stdout': startup['ui_log'], 'python': doctor['python_version'],
               'distribution': manifest.get('distribution','source'),
               'limits': ['Headless artifact checks; manual interaction requires separate visual verification.',
                          'External asset library is not bundled.']}

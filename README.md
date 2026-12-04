@@ -137,6 +137,8 @@ To rerun the full development checks with that catalog available and indexed:
 python test_cli.py
 ```
 
+For fixture-only startup verification through the Windows launcher, use `Launch SceneFit.cmd --smoke`. `Launch SceneFit.cmd --visual-check` briefly opens a real rendered window, drives app-local input events, saves local screenshots, and exits; run it only when the desktop is available. These checks do not inject OS-level input into other applications.
+
 Those checks depend on the external `kenney-factory-kit` catalog entry named `box-small`; it is not bundled. `blender_check.py` additionally expects the original sibling `GodotAssets` layout. For an independent fixture trial, use the empty catalog quick start and the CLI `compare` command above.
 
 One background worker imports GLBs while the UI remains available. Selecting another candidate queues the latest request and discards stale results. Large GPU uploads can still briefly pause rendering. Bounds describe transformed static mesh AABBs, not animation poses, shader displacement, or exact occupied volume. Scale warnings use a largest dimension below 0.01 m or above 10 m; pivot warnings use a 0.05 m offset. Material and texture checks are heuristics, not a complete glTF validator.

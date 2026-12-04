@@ -205,7 +205,11 @@ def main():
     p = sub.add_parser('compare'); p.add_argument('assets', nargs='+')
     p = sub.add_parser('shortlist'); p.add_argument('action', choices=['list','add','remove']); p.add_argument('asset', nargs='?'); p.add_argument('--note', default='')
     sub.add_parser('fixtures'); sub.add_parser('verify')
-    p = sub.add_parser('launch'); p.add_argument('--verify', action='store_true')
+    p = sub.add_parser('launch')
+    launch_mode = p.add_mutually_exclusive_group()
+    launch_mode.add_argument('--verify', action='store_true')
+    launch_mode.add_argument('--smoke', action='store_true')
+    launch_mode.add_argument('--visual-check', action='store_true')
     sub.add_parser('doctor')
     args = parser.parse_args()
     if args.command == 'catalog':
@@ -236,6 +240,15 @@ def main():
         for name, scale, missing in [('unit-cube',1,False),('huge-cube',100,False),('missing-texture',1,True)]:
             fixture(ROOT/f'fixtures/{name}.glb',scale,missing)
         result = {'fixtures': ['fixtures/unit-cube.glb','fixtures/huge-cube.glb','fixtures/missing-texture.glb']}
+    elif args.command == 'launch' and (args.smoke or args.visual_check):
+        command = [godot(), '--path', str(ROOT)]
+        command += ['--rendering-driver','opengl3'] if args.visual_check else ['--headless']
+        command += ['--','--verify-visual' if args.visual_check else '--verify-fixtures']
+        checked = subprocess.run(command,env={**os.environ,'SCENEFIT_PYTHON':sys.executable},capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=90)
+        marker = 'SCENEFIT_VISUAL_OK' if args.visual_check else 'SCENEFIT_UI_OK'
+        if checked.returncode or marker not in checked.stdout:
+            raise ValueError('Startup check failed: '+checked.stdout+checked.stderr)
+        result = {'ok':True,'ui_log':checked.stdout.strip(),'renderer_log':checked.stderr.strip()}
     elif args.command == 'verify' or (args.command == 'launch' and args.verify):
         result = verify()
     elif args.command == 'doctor':
