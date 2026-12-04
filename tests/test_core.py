@@ -63,5 +63,8 @@ class ShortlistTests(unittest.TestCase):
         sf.save_shortlist(self.data)
         self.assertEqual(len(sf.read_shortlist()['items']),2)
 
+    def test_distinct_unicode_paths_do_not_collapse(self):
+        self.assertNotEqual(sf.shortlist_key({'path':'\u00df.glb'}),sf.shortlist_key({'path':'ss.glb'}))
+
 
 if __name__ == '__main__': unittest.main()

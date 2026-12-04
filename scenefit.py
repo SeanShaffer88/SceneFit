@@ -33,7 +33,7 @@ def read(path):
 
 
 def shortlist_key(asset):
-    return str(Path(asset['path']).resolve()).replace('\\','/').casefold()
+    return str(Path(asset['path']).resolve()).replace('\\','/').lower()
 
 
 def validate_shortlist(data):
