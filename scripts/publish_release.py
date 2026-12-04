@@ -26,6 +26,16 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def release_by_tag(base, tag):
+    # The releases/tags endpoint can return 404 for an unpublished draft.
+    # Authenticated release listings include drafts visible to this publisher.
+    pages = json.loads(gh('api', base + '/releases?per_page=100', '--paginate', '--slurp'))
+    matches = [release for page in pages for release in page if release['tag_name'] == tag]
+    if len(matches) > 1:
+        raise ValueError('Multiple releases match the tag')
+    return matches[0] if matches else None
+
+
 def publish(repository, tag, directory):
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
         raise ValueError('Expected owner/repository')
@@ -65,23 +75,25 @@ def publish(repository, tag, directory):
                     raise ValueError('Remote asset differs: ' + name + '; refusing to overwrite')
         return actual
 
-    release = api(base + '/releases/tags/' + tag, missing_ok=True)
+    release = release_by_tag(base, tag)
     if release is None:
         gh('release','create',tag,'--repo',repository,'--verify-tag','--draft',
            '--title','SceneFit ' + tag,'--notes-file',str(notes))
-        release = api(base + '/releases/tags/' + tag)
+        release = release_by_tag(base, tag)
+        if release is None:
+            raise ValueError('Created draft not yet visible; rerun after checking remote state')
     actual = check_assets(release)
     if not release['draft'] and actual != set(desired):
         raise ValueError('Published release is incomplete; refusing implicit asset changes')
     for path in expected:
         if path.name not in actual:
             gh('release','upload',tag,str(path),'--repo',repository)
-    release = api(base + '/releases/tags/' + tag)
+    release = release_by_tag(base, tag)
     if check_assets(release) != set(desired):
         raise ValueError('Release asset inventory is incomplete')
     if release['draft']:
         gh('release','edit',tag,'--repo',repository,'--draft=false','--latest')
-    result = api(base + '/releases/tags/' + tag)
+    result = release_by_tag(base, tag)
     if result['draft'] or result['prerelease']:
         raise ValueError('Release did not reach the expected published state')
     return {'ok': True, 'url': result['html_url'], 'tag': tag, 'commit': manifest['commit'],

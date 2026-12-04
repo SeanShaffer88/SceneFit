@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 — First published release
+
+- Fixed release publication to discover unpublished drafts through authenticated, paginated release listings.
+- Added a regression check for draft discovery. Kept the unsuccessful v0.1.0 tag and draft unchanged.
+
 ## 0.1.0 — First release
 
 - Added a tag-triggered GitHub Actions workflow that packages committed source and runs headless checks against the extracted Windows ZIP.

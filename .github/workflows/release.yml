@@ -48,6 +48,8 @@ jobs:
             python scripts/build_release.py
           }
           if ($LASTEXITCODE -ne 0) { throw 'Package build failed' }
+      - name: Check release publisher draft discovery
+        run: python scripts/test_publish_release.py
       - name: Verify the extracted release through its entry points
         run: python scripts/verify_release.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

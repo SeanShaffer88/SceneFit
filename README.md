@@ -143,12 +143,12 @@ Actual rendered appearance, interactive mouse/keyboard behavior, and graphics-dr
 
 ## Building a release
 
-`VERSION` is the application version. Commit the changes and matching `docs/releases/vVERSION.md` notes, then push a matching stable tag such as `v0.1.0`. The [Release workflow](.github/workflows/release.yml) builds a source-only Windows ZIP from the tag's committed Git bytes, verifies its inventory and hashes, and tests the extracted CLI and Godot UI headlessly with original fixtures. It publishes a draft only after downloading and checking each uploaded asset.
+`VERSION` is the application version. Commit the changes and matching `docs/releases/vVERSION.md` notes, then push a matching stable tag such as `v0.1.1`. The [Release workflow](.github/workflows/release.yml) builds a source-only Windows ZIP from the tag's committed Git bytes, verifies its inventory and hashes, and tests the extracted CLI and Godot UI headlessly with original fixtures. It publishes a draft only after downloading and checking each uploaded asset.
 
 Manual **Run workflow** builds and tests an Actions artifact without creating a GitHub release. Maintainers can reproduce the packaging steps locally on Windows:
 
 ```powershell
-python scripts/build_release.py --tag v0.1.0
+python scripts/build_release.py --tag v0.1.1
 python scripts/verify_release.py
 ```
 
