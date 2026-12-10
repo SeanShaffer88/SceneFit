@@ -2,12 +2,26 @@
 
 Compare 3D models in the same Godot scene before choosing what belongs in your game.
 
+**On this page:** [Start here](#start-here) · [Guide](#help-and-reference) · [Changelog](CHANGELOG.md)
+
+## Start here
+
 Choose the Windows x64 portable ZIP unless you want the source. Place two models in the same view to compare scale and appearance.
 
 [Downloads](https://github.com/SeanShaffer88/SceneFit/releases)
 
+## Requirements
+
+- Windows with Python **3.10 or newer**.
+- A Godot **4** executable. Tested with Godot **4.7.2** and Python **3.15**.
+- An existing catalog in the format below, or the included empty catalog for a fixture-only trial.
+
+These requirements apply to the source distribution. The Windows x64 portable ZIP includes private Python 3.15.2 and Godot 4.7.2 runtimes with their notices. Blender is optional and used only for an independent geometry check. No assets from the developer's local GodotAssets library are included in this repository. The three small GLBs in `fixtures/` are original generated cubes.
+
+## Help and reference
+
 <details>
-<summary>Full guide and reference</summary>
+<summary>Usage and troubleshooting</summary>
 
 **Audition GLB assets in the same Godot scene before choosing what belongs in your game.**
 
@@ -26,14 +40,6 @@ The desktop interface runs in Godot. A Python standard-library CLI exposes the c
 - Save a local shortlist with notes, original paths, and recorded license/source metadata.
 
 SceneFit reads models from their existing locations. It does not reorganize the library, modify a game project, or export third-party assets. Recorded provenance is **not legal clearance**; missing metadata displays **unknown**.
-
-## Requirements
-
-- Windows with Python **3.10 or newer**.
-- A Godot **4** executable. Tested with Godot **4.7.2** and Python **3.15**.
-- An existing catalog in the format below, or the included empty catalog for a fixture-only trial.
-
-These requirements apply to the source distribution. The Windows x64 portable ZIP includes private Python 3.15.2 and Godot 4.7.2 runtimes with their notices. Blender is optional and used only for an independent geometry check. No assets from the developer's local GodotAssets library are included in this repository. The three small GLBs in `fixtures/` are original generated cubes.
 
 ## Quick start
 
@@ -135,6 +141,15 @@ License, source, and evidence are optional pack metadata. Evidence paths refer t
 
 Generated catalog data, shortlists, verification output, and Godot caches are excluded from Git. Each valid replacement saves the previous bytes to `data/shortlist.json.bak`. Invalid JSON or malformed shortlist records block writes and preserve both the original and last valid backup. Repair the JSON or restore the backup before saving again. Keep a separate backup for long-term recovery. Run one shortlist writer at a time; simultaneous GUI and CLI edits are not merged.
 
+## License
+
+SceneFit is available under the [MIT License](LICENSE). Third-party models and their licenses remain external. See the [changelog](CHANGELOG.md) for changes.
+
+</details>
+
+<details>
+<summary>Build, tests and automation</summary>
+
 ## Verification and limits
 
 The original local checks passed against a 677-GLB catalog: the real Kenney factory-kit `box-small.glb`, a 1 m cube, a 100× cube, and a missing-texture fixture. The launcher also instantiated the actual UI and exercised filtering, selection, baseline pinning, slot replacement, fitting, and shortlist persistence. Blender 5.3 independently matched the three geometry checks. See [verification notes](verification/NOTES.md).
@@ -170,9 +185,5 @@ python scripts/assemble_release.py
 ```
 
 The scripts require a committed ref containing the release version and notes. Both distributions exclude local data and third-party models. The portable archive includes checksum-pinned runtimes and their upstream notices. Existing remote tags and assets must match exactly; publication does not overwrite mismatches.
-
-## License
-
-SceneFit is available under the [MIT License](LICENSE). Third-party models and their licenses remain external. See the [changelog](CHANGELOG.md) for changes.
 
 </details>
