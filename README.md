@@ -1,5 +1,14 @@
 # SceneFit
 
+Compare 3D models in the same Godot scene before choosing what belongs in your game.
+
+Choose the Windows x64 portable ZIP unless you want the source. Place two models in the same view to compare scale and appearance.
+
+[Downloads](https://github.com/SeanShaffer88/SceneFit/releases)
+
+<details>
+<summary>Full guide and reference</summary>
+
 **Audition GLB assets in the same Godot scene before choosing what belongs in your game.**
 
 SceneFit is a local Windows tool for comparing models from an asset catalog. Swap candidates through one slot with a fixed camera, neutral lighting, a meter grid, origin axes, and a 1.8 m height reference. Check dimensions, pivot offsets, materials, and texture warnings, then save a shortlist with notes.
@@ -165,3 +174,5 @@ The scripts require a committed ref containing the release version and notes. Bo
 ## License
 
 SceneFit is available under the [MIT License](LICENSE). Third-party models and their licenses remain external. See the [changelog](CHANGELOG.md) for changes.
+
+</details>
